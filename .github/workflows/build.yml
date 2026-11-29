@@ -6,6 +6,11 @@ on:
     tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Create a GitHub Release with this tag (for example v1.5.2.9). Leave empty to only build.'
+        required: false
+        default: 'v1.5.2.9'
 
 permissions:
   contents: write
@@ -127,12 +132,54 @@ jobs:
           path: ${{ env.PROJECT_DIR }}/app/build/reports
           if-no-files-found: ignore
 
-      # Pushing a tag such as v1.5.2.9 also publishes the APK on the repository's Releases page
+      # ---- GitHub Release -------------------------------------------------------------------
+      # A Release is created when you either
+      #   (a) push a tag that starts with "v" (e.g. git tag v1.5.2.9 && git push origin v1.5.2.9), or
+      #   (b) run this workflow by hand (Actions > Build Android APK > Run workflow) and enter a tag.
+      - name: Prepare release files
+        id: prep
+        if: steps.release.outcome == 'success'
+        run: |
+          TAG=""
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then TAG="$GITHUB_REF_NAME"; fi
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then TAG="${{ inputs.tag }}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [ -z "$TAG" ]; then echo "No tag given - skipping the GitHub Release."; exit 0; fi
+
+          VER="${TAG#v}"
+          mkdir -p "$RUNNER_TEMP/release-files"
+          cp "$PROJECT_DIR/app/build/outputs/apk/release/app-release.apk" "$RUNNER_TEMP/release-files/ZXTapeLoader-$TAG-release.apk"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"     "$RUNNER_TEMP/release-files/ZXTapeLoader-$TAG-debug.apk"
+
+          # Release notes: the matching section of CHANGELOG.md, or a short default text
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          : > "$NOTES"
+          for CL in "$PROJECT_DIR/CHANGELOG.md" CHANGELOG.md; do
+            if [ -f "$CL" ] && [ ! -s "$NOTES" ]; then
+              awk -v v="$VER" 'index($0, "## [" v "]") == 1 {f=1; next} /^## \[/ {f=0} f' "$CL" > "$NOTES"
+            fi
+          done
+          if [ ! -s "$NOTES" ]; then echo "ZX Tape Loader $TAG" > "$NOTES"; fi
+          {
+            echo ""
+            echo "---"
+            echo "**Downloads**"
+            echo "- \`ZXTapeLoader-$TAG-release.apk\` - signed release build (install this one)"
+            echo "- \`ZXTapeLoader-$TAG-debug.apk\` - debug build"
+            echo ""
+            echo "Android 5.0 (API 21) and newer. Allow \"Install unknown apps\" for your browser or file manager to install."
+          } >> "$NOTES"
+          echo "Release files:"; ls -la "$RUNNER_TEMP/release-files"
+
       - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') && steps.release.outcome == 'success'
+        if: steps.release.outcome == 'success' && steps.prep.outputs.tag != ''
         uses: softprops/action-gh-release@v2
         with:
-          files: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/app-release.apk
+          tag_name: ${{ steps.prep.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ZX Tape Loader ${{ steps.prep.outputs.tag }}
+          body_path: ${{ runner.temp }}/release-notes.md
+          files: ${{ runner.temp }}/release-files/*
 
       - name: Fail the job if the release build failed
         if: steps.release.outcome == 'failure'
