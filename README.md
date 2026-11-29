@@ -4,6 +4,7 @@ Android app that wraps the single-file **ZX Spectrum Mobile Tape & Image Loader 
 Everything runs offline on the device, and no internet permission is requested.
 
 The fork is used with [my repo](https://github.com/CSJ486/zx-spectrum-tape-image-editor)
+[iOS Version](https://github.com/CSJ486/ZX-Spectrum-Maker-iOS)
 
 ## Features
 - Full web app (Spectrumizer, BASIC Editor, ASM Converter, Tape Play, WAV Decode, Extras, Manual) from `app/src/main/assets/index.html`
