@@ -3,6 +3,8 @@
 Android app that wraps the single-file **ZX Spectrum Mobile Tape & Image Loader / ASM Converter v1.5.2.9** web app in a WebView.
 Everything runs offline on the device, and no internet permission is requested.
 
+The fork is used with [my repo](https://github.com/CSJ486/zx-spectrum-tape-image-editor)
+
 ## Features
 - Full web app (Spectrumizer, BASIC Editor, ASM Converter, Tape Play, WAV Decode, Extras, Manual) from `app/src/main/assets/index.html`
 - `.TAP` / `.TZX` / `.WAV` / listing downloads are saved to the phone's **Downloads** folder
